@@ -18,6 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lockScreen: LockScreenController?
     private var stage: StageController?
     private var statusItem: StatusItemController?
+    private let license = LicenseManager(config: LicenseConfig(info: Bundle.main.infoDictionary ?? [:]))
+    private lazy var players = DesktopPlayerMonitor { [weak self] event in self?.engine.handle(event) }
+    private let singers = SingerStore()
+    private var singerDetector: SingerDetector?
+    private var licenseTimer: Timer?
     private let displayAwake = DisplayAwakeController()
     private var observers: [NSObjectProtocol] = []
     private var subscriptions: Set<AnyCancellable> = []
@@ -35,9 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let lockScreen = LockScreenController(engine: engine, presenter: presenter, settings: settings, lockMonitor: ScreenLockMonitor(),
                                               glow: glow, appearance: lyricsOverlay.appearance, beat: beat)
         self.lockScreen = lockScreen
-        stage = StageController(engine: engine, presenter: presenter, settings: settings, appearance: lyricsOverlay.appearance, beat: beat)
+        stage = StageController(engine: engine, presenter: presenter, settings: settings, appearance: lyricsOverlay.appearance, beat: beat, singers: singers)
+        singerDetector = SingerDetector(engine: engine, presenter: presenter, store: singers, scorer: VoiceModel(url: VoiceModel.defaultURL))
         statusItem = StatusItemController(settings: settings, engine: engine, lockScreen: lockScreen, launchAtLogin: LaunchAtLogin(),
-                                          extensionSetup: ExtensionSetup())
+                                          extensionSetup: ExtensionSetup(), license: license, players: players)
 
         // Ask the extension for audio levels only while something shows them:
         // music-sync glow, the karaoke screen, or the no-lyrics beat visualizer.
@@ -48,7 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in
             guard let self else { return }
-            self.server.setWantLevels(self.settings.wantsLevels(lyricsUnavailable: self.engine.lyricsStatus.isUnavailable))
+            self.server.setWantLevels(self.settings.wantsLevels(lyricsUnavailable: self.engine.lyricsStatus.isUnavailable),
+                                      voice: self.settings.stageEnabled && self.settings.singerColors && self.engine.lyricsStatus.lyrics != nil)
         }
         .store(in: &subscriptions)
 
@@ -79,6 +86,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         server.start { event in
             MainActor.assumeIsolated { engine.handle(event) }
         }
+
+        // Unlock Pro from the license, and follow the chosen desktop players.
+        applySettings()
+        Publishers.MergeMany([
+            license.$isEntitled.map { _ in () }.eraseToAnyPublisher(),
+            settings.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+        ])
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in self?.applySettings() }
+        .store(in: &subscriptions)
+        checkLicense()
+        licenseTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkLicense() }
+        }
         glow.update()
 
         let center = NotificationCenter.default
@@ -96,7 +117,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         displayAwake.update(enabled: false, playing: false)
+        singers.save()
         server.stop()
+    }
+
+    private func applySettings() {
+        if settings.proUnlocked != license.isEntitled { settings.proUnlocked = license.isEntitled }
+        players.setEnabled(settings.desktopPlayers)
+    }
+
+    private func checkLicense() {
+        Task { await license.refresh() }
     }
 
     private func screensChanged() {

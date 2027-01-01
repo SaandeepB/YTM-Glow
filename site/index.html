@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumioke: light and lyrics for your Mac</title>
+<meta name="description" content="Free synced lyrics on your Mac, and a Pro edge glow in the album's colors. For YouTube Music, Spotify and Apple Music.">
+<link rel="icon" href="images/icon.png">
+<meta property="og:title" content="Lumioke: light and lyrics for your Mac">
+<meta property="og:description" content="Free synced lyrics and karaoke on your Mac, with a Pro edge glow in the album's colors.">
+<style>
+  :root { color-scheme: dark; --pink: #ff5cc8; --blue: #5ac8ff; --muted: #a9adbd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0e16; color: #f3f4f8; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 72px 24px 48px; }
+  h1 { font-size: clamp(36px, 7vw, 60px); line-height: 1.08; letter-spacing: -0.025em; margin: 20px 0 16px; text-wrap: balance; }
+  h2 { font-size: 28px; letter-spacing: -0.015em; margin: 72px 0 16px; }
+  h3 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; max-width: 62ch; }
+  a { color: var(--blue); }
+  .muted, li { color: var(--muted); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 12px; }
+  .button { padding: 12px 22px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid #3a3f52; color: inherit; }
+  .button.primary { background: #f3f4f8; color: #0c0e16; border-color: transparent; }
+  .button[aria-disabled] { opacity: .5; pointer-events: none; }
+  .button:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  img { max-width: 100%; height: auto; display: block; }
+  .shot { border-radius: 14px; margin-top: 40px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 36px; }
+  .features p { margin: 0; color: var(--muted); }
+  ol, ul { padding-left: 22px; max-width: 66ch; }
+  li { margin-bottom: 8px; }
+  footer { margin-top: 72px; padding-top: 20px; border-top: 1px solid #23283a; font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <img src="images/icon.png" width="84" height="84" alt="">
+  <h1>Your music, around the edges of your screen</h1>
+  <p class="muted">Pro lights the edges of your Mac in the album's colors. Synced lyrics are free. Lumioke works with YouTube Music, Spotify and Apple Music.</p>
+  <div class="buttons">
+    <a class="button primary" data-link="download">Download free for Mac</a>
+    <a class="button" data-link="checkout">Get Pro for ₹799</a>
+  </div>
+  <p class="muted">macOS 14 or later, Apple silicon. Pro is a one-time payment, not a subscription.</p>
+  <img class="shot" src="images/glow.jpg" width="1100" height="620" alt="Pink and blue light around the edges of a dark desktop">
+
+  <h2>Free and Pro</h2>
+  <div class="features">
+    <div><h3>Edge glow (Pro)</h3><p>Two colors from the album art on every display. With YouTube Music it moves with the beat.</p></div>
+    <div><h3>Beat visuals (Pro)</h3><p>Bars that pulse with YouTube Music when a song has no lyrics.</p></div>
+    <div><h3>Synced lyrics (free)</h3><p>A big line above the Dock, a card, or a small pill under the menu bar.</p></div>
+    <div><h3>Karaoke screen (free)</h3><p>Full-screen lyrics on any display. Male and female voices get their own colors, so duets are easy to sing together.</p></div>
+    <div><h3>Indian songs (free)</h3><p>Telugu, Hindi, Tamil and more, in English letters or the original script.</p></div>
+  </div>
+  <img class="shot" src="images/karaoke-duet.jpg" width="1600" height="900" alt="Karaoke screen: the male line in blue, the next line in pink for the female singer" loading="lazy">
+
+  <h2>Set up</h2>
+  <ol>
+    <li>Download Lumioke, open the file and drag the app to Applications.</li>
+        <li><b>YouTube Music:</b> choose “Browser extension…” in the app to add the Chrome extension. It also works in Edge, Brave and Arc.</li>
+    <li><b>Spotify or Apple Music:</b> turn the app on in Lumioke and allow access when macOS asks. Singer colors are set by hand here.</li>
+    <li><b>Pro:</b> your license key arrives by email. Click the menu bar icon and paste it in.</li>
+  </ol>
+
+  <h2 id="privacy">Privacy</h2>
+  <ul>
+    <li>What you play is read on your Mac. For singer colors the app listens to short clips of the song in memory; they are never saved or sent anywhere. There are no analytics and no Lumioke account.</li>
+    <li>The song's title, artist, album and length are sent to LRCLIB to find lyrics. Album art comes from Google's or Spotify's image servers.</li>
+    <li>Payments are handled by Dodo Payments. The app sends them your license key to check it about once a day.</li>
+  </ul>
+
+  <footer>Not affiliated with YouTube, Google, Spotify or Apple. Lyrics aren't available for every song. <a href="https://github.com/SaandeepB/YTM-Glow/issues">Get help</a></footer>
+</main>
+<script>
+  // Fill these in when the release and the product exist. Empty = "coming soon".
+  const LINKS = {
+    download: '', // https://github.com/SaandeepB/YTM-Glow/releases/latest/download/Lumioke.dmg
+    checkout: '', // https://checkout.dodopayments.com/buy/pdt_...
+  };
+  for (const a of document.querySelectorAll('[data-link]')) {
+    const url = LINKS[a.dataset.link];
+    if (url) a.href = url;
+    else { a.setAttribute('aria-disabled', 'true'); a.textContent += ' (coming soon)'; }
+  }
+</script>
+</body>
+</html>

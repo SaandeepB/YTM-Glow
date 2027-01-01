@@ -1,7 +1,7 @@
 # Lock-screen display (experimental)
 
 **Off by default.** Popover → *Show on lock screen*. When on and the screen is
-locked while music plays, YTM Glow shows the edge glow and a now-playing card
+locked while music plays, Lumioke shows the edge glow and a now-playing card
 (album art, title, artist, the current lyric line lighting up word by word)
 above the macOS lock screen.
 
@@ -81,7 +81,7 @@ holds an IOKit `PreventUserIdleDisplaySleep` power assertion (like
 `caffeinate -d`, public API) only while music is playing, not paused or stale.
 It's released on pause, track end, tab close, browser quit and app quit.
 Verified end to end: `pmset -g assertions` shows
-`"YTM Glow: music is playing"` while the demo plays, and nothing after.
+`"Lumioke: music is playing"` while the demo plays, and nothing after.
 
 Combine it with the lock-screen display to keep lyrics visible on a locked
 Mac. Note it does not stop the Mac from *locking*. That's controlled by
@@ -92,12 +92,12 @@ System Settings → Lock Screen.
 Do these on the Mac you'll use, after building the app from this branch.
 
 **Setup**
-1. `scripts/build-app.sh && open "build/YTM Glow.app"`.
+1. `scripts/build-app.sh && open "build/Lumioke.app"`.
 2. Popover: turn on **Show on lock screen** and **Keep display awake while
    playing**. Turn on Edge glow and Lyrics.
 3. Play a song with synced lyrics in YouTube Music. Click once in the tab so
    beat sync is on. Confirm glow and lyrics work normally.
-4. In a terminal: `log stream --level info --predicate 'subsystem == "io.github.saandeepb.ytmglow"'`
+4. In a terminal: `log stream --level info --predicate 'subsystem == "io.github.saandeepb.lumioke"'`
 
 **Lock screen**
 5. Lock with ⌃⌘Q. Expected within ~1 s, over the lock screen:
@@ -133,7 +133,7 @@ Do these on the Mac you'll use, after building the app from this branch.
 15. [ ] Fast user switching (if you have a second account): switch away and back.
    No overlays should show over the other user's login window. Report what
    you see.
-16. [ ] Activity Monitor while locked and playing: YTM Glow CPU similar to unlocked
+16. [ ] Activity Monitor while locked and playing: Lumioke CPU similar to unlocked
    (~1–3 %).
 
 If anything misbehaves, turn the option off. It's isolated: with it off, the

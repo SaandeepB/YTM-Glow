@@ -1,4 +1,4 @@
-// Renders the YTM Glow app icon and the extension icons with Core Graphics.
+// Renders the Lumioke app icon and the extension icons with Core Graphics.
 //
 //   swift scripts/make-icon.swift
 //

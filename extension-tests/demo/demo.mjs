@@ -1,4 +1,4 @@
-// Drives the real YTM Glow app without YouTube Music: launches Chromium with
+// Drives the real Lumioke app without YouTube Music: launches Chromium with
 // the extension and a mock player that plays a synthetic 120 BPM beat while
 // posing as a real song, so LRCLIB lyrics and album colors load for real.
 //

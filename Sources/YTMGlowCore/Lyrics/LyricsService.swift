@@ -24,7 +24,7 @@ public final class LyricsCache: @unchecked Sendable {
     public static var defaultDirectory: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return caches.appendingPathComponent("YTMGlow/lyrics", isDirectory: true)
+        return caches.appendingPathComponent("Lumioke/lyrics", isDirectory: true)
     }
 
     public static func key(for track: CleanedTrack, duration: Double?, preference: LyricsPreference? = nil) -> String {

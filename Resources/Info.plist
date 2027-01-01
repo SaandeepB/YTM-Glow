@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>YTM Glow</string>
+	<string>Lumioke</string>
 	<key>CFBundleExecutable</key>
 	<string>YTMGlow</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.saandeepb.ytmglow</string>
+	<string>io.github.saandeepb.lumioke</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>YTM Glow</string>
+	<string>Lumioke</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -26,9 +26,11 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Reads the current song and position from Spotify or Apple Music to show matching lyrics and colors.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Personal project. Not affiliated with YouTube or Google.</string>
+	<string>Not affiliated with YouTube, Google, Spotify or Apple.</string>
 </dict>
 </plist>

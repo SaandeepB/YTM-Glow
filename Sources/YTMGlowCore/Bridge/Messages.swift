@@ -126,10 +126,39 @@ public struct LevelsMessage: Codable, Equatable, Sendable {
     }
 }
 
+/// A short clip of the song, for telling singers apart on the karaoke screen.
+/// Analysed in memory and dropped.
+public struct VoiceMessage: Codable, Equatable, Sendable {
+    public static let sampleRate = 16000.0
+    public static let sampleCount = 32768
+    public static var duration: Double { Double(sampleCount) / sampleRate }
+
+    public var source: String
+    /// Song position at the end of the clip.
+    public var position: Double
+    /// Base64 16-bit little-endian mono PCM.
+    public var pcm: String
+
+    public init(source: String, position: Double, pcm: String) {
+        self.source = source
+        self.position = position
+        self.pcm = pcm
+    }
+
+    /// -1…1 samples, or nil if it isn't exactly one clip.
+    public var samples: [Float]? {
+        guard let data = Data(base64Encoded: pcm), data.count == Self.sampleCount * 2 else { return nil }
+        return data.withUnsafeBytes { raw in
+            raw.bindMemory(to: Int16.self).map { Float(Int16(littleEndian: $0)) / 32768 }
+        }
+    }
+}
+
 public enum InboundMessage: Equatable, Sendable {
     case hello(HelloMessage)
     case state(StateMessage)
     case levels(LevelsMessage)
+    case voice(VoiceMessage)
     case clear(source: String)
     case ping
     case unknown(type: String)
@@ -159,6 +188,7 @@ public enum MessageDecoder {
         case "hello": return .hello(try decoder.decode(HelloMessage.self, from: data))
         case "state": return .state(try decoder.decode(StateMessage.self, from: data))
         case "levels": return .levels(try decoder.decode(LevelsMessage.self, from: data))
+        case "voice": return .voice(try decoder.decode(VoiceMessage.self, from: data))
         case "clear": return .clear(source: try decoder.decode(ClearBody.self, from: data).source)
         case "ping": return .ping
         default: return .unknown(type: type)
@@ -173,17 +203,19 @@ public enum MessageDecoder {
 // MARK: - App → client
 
 public enum OutboundMessage: Equatable, Sendable {
-    case welcome(appVersion: String, wantLevels: Bool)
-    case config(wantLevels: Bool)
+    case welcome(appVersion: String, wantLevels: Bool, wantVoice: Bool = false)
+    case config(wantLevels: Bool, wantVoice: Bool = false)
     case pong
 
     public func encoded() -> Data {
-        let object: [String: Any]
+        var object: [String: Any]
         switch self {
-        case let .welcome(appVersion, wantLevels):
-            object = ["type": "welcome", "v": bridgeProtocolVersion, "app": "YTM Glow", "version": appVersion, "wantLevels": wantLevels]
-        case let .config(wantLevels):
+        case let .welcome(appVersion, wantLevels, wantVoice):
+            object = ["type": "welcome", "v": bridgeProtocolVersion, "app": "Lumioke", "version": appVersion, "wantLevels": wantLevels]
+            if wantVoice { object["wantVoice"] = true }
+        case let .config(wantLevels, wantVoice):
             object = ["type": "config", "wantLevels": wantLevels]
+            if wantVoice { object["wantVoice"] = true }
         case .pong:
             object = ["type": "pong"]
         }

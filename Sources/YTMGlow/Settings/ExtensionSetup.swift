@@ -10,7 +10,7 @@ struct ExtensionSetup {
     static var installDirectory: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return support.appendingPathComponent("YTMGlow/ChromeExtension", isDirectory: true)
+        return support.appendingPathComponent("Lumioke/ChromeExtension", isDirectory: true)
     }
 
     var bundledExtension: URL? {
@@ -19,7 +19,16 @@ struct ExtensionSetup {
         return url
     }
 
+    /// Set by `scripts/release.sh` once the extension is in the Chrome Web Store.
+    private var storePage: URL? {
+        (Bundle.main.object(forInfoDictionaryKey: "YTMGlowExtensionURL") as? String).flatMap(URL.init(string:))
+    }
+
     func revealExtension() {
+        if let storePage {
+            NSWorkspace.shared.open(storePage)
+            return
+        }
         guard let source = bundledExtension else {
             showInstructions(path: nil)
             return
@@ -41,8 +50,8 @@ struct ExtensionSetup {
 
     private func showInstructions(path: String?) {
         let alert = NSAlert()
-        alert.messageText = "Load the YTM Glow extension"
-        let location = path.map { "Folder: \($0)\n\n" } ?? "Use the extension/ folder from the YTM Glow source checkout.\n\n"
+        alert.messageText = "Load the Lumioke extension"
+        let location = path.map { "Folder: \($0)\n\n" } ?? "Use the extension/ folder from the Lumioke source checkout.\n\n"
         alert.informativeText = location + """
         1. Open chrome://extensions (or brave://, edge://, arc://extensions).
         2. Turn on Developer mode.

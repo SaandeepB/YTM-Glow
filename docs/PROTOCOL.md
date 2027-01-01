@@ -1,6 +1,6 @@
-# YTM Glow bridge protocol (v1)
+# Lumioke bridge protocol (v1)
 
-The app listens for playback reports from "sources" (today: the YTM Glow Bridge
+The app listens for playback reports from "sources" (today: the Lumioke Bridge
 browser extension) over a local WebSocket. Anything that can open a WebSocket
 can plug in: another browser extension, a desktop player plugin, a script.
 
@@ -86,6 +86,18 @@ Values are 0…1: the mean byte magnitude (`AnalyserNode.getByteFrequencyData`,
 fftSize 1024, −85…−20 dB) over 30–160 Hz, 160–2000 Hz and 2–10 kHz. Levels
 from a source other than the active one are ignored.
 
+### `voice`
+A clip of the active source for telling singers apart, about once a second.
+Only sent when the app asked for it (`wantVoice: true`).
+
+```json
+{ "type": "voice", "source": "tab-17", "position": 42.1, "pcm": "<base64>" }
+```
+
+`pcm` is exactly 32768 samples (2.048 s) of 16 kHz mono 16-bit little-endian
+audio, scaled to full range. `position` is the song position at its end. Don't
+send clips that span a seek, pause or track change, or during ads.
+
 ### `clear`
 The source went away (tab closed or navigated off the player).
 
@@ -104,7 +116,7 @@ Keep-alive. The app replies `pong`.
 Reply to `hello`.
 
 ```json
-{ "type": "welcome", "v": 1, "app": "YTM Glow", "version": "0.1.0", "wantLevels": true }
+{ "type": "welcome", "v": 1, "app": "Lumioke", "version": "0.1.0", "wantLevels": true }
 ```
 
 ### `config`
@@ -114,6 +126,8 @@ steady or off, so levels are no longer useful).
 ```json
 { "type": "config", "wantLevels": false }
 ```
+
+Both `welcome` and `config` also carry `"wantVoice": true` while `voice` clips are wanted.
 
 ### `pong`
 ```json

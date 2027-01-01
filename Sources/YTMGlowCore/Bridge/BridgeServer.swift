@@ -43,6 +43,7 @@ public final class BridgeServer: @unchecked Sendable {
     private var nextID = 1
     private var stopped = true
     private var wantLevels = false
+    private var wantVoice = false
     private var idleTimer: DispatchSourceTimer?
 
     /// - Parameter port: 0 picks a free port (used by tests).
@@ -74,12 +75,13 @@ public final class BridgeServer: @unchecked Sendable {
     }
 
     /// Tells connected extensions whether to stream audio levels.
-    public func setWantLevels(_ value: Bool) {
+    public func setWantLevels(_ value: Bool, voice: Bool = false) {
         queue.async {
-            guard self.wantLevels != value else { return }
+            guard self.wantLevels != value || self.wantVoice != voice else { return }
             self.wantLevels = value
+            self.wantVoice = voice
             Log.bridge.info("Audio levels \(value ? "requested" : "not needed", privacy: .public)")
-            self.broadcastOnQueue(.config(wantLevels: value))
+            self.broadcastOnQueue(.config(wantLevels: value, wantVoice: voice))
         }
     }
 
@@ -217,7 +219,7 @@ public final class BridgeServer: @unchecked Sendable {
         }
         switch message {
         case .hello:
-            send(.welcome(appVersion: appVersion, wantLevels: wantLevels), on: connection)
+            send(.welcome(appVersion: appVersion, wantLevels: wantLevels, wantVoice: wantVoice), on: connection)
         case .ping:
             send(.pong, on: connection)
         default:

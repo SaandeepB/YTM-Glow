@@ -91,7 +91,7 @@ final class LyricsOverlayController {
 
     /// Whether the overlay should show the beat visualizer instead of lyrics.
     static func showsBeat(settings: AppSettings, engine: PlayerEngine) -> Bool {
-        settings.lyricsEnabled && settings.beatWhenNoLyrics && engine.isPlaying && engine.lyricsStatus.isUnavailable
+        settings.showsBeatWhenNoLyrics && engine.isPlaying && engine.lyricsStatus.isUnavailable
     }
 
     static func trackLine(_ track: TrackPayload) -> String {

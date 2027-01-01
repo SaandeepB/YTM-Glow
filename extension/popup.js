@@ -19,12 +19,12 @@ async function refresh() {
   }
   if (state.connected) {
     dot.className = 'dot ok';
-    statusText.textContent = 'Connected to YTM Glow';
+    statusText.textContent = 'Connected to Lumioke';
     detail.textContent = state.wantLevels ? 'Beat sync on' : 'Beat sync off (steady glow or glow disabled)';
   } else if (state.tabs > 0) {
     dot.className = 'dot wait';
     statusText.textContent = 'Looking for the app…';
-    detail.textContent = `Is YTM Glow running? (port ${state.port})`;
+    detail.textContent = `Is Lumioke running? (port ${state.port})`;
   } else {
     dot.className = 'dot';
     statusText.textContent = 'Idle';

@@ -4,14 +4,14 @@ Automation covers the parser, timing, palette, protocol, bridge server, and the
 extension against a mock player in headless Chromium. These checks need a real
 Mac, real displays, and real YouTube Music. Run them before merging a release.
 
-Setup: build with `scripts/build-app.sh`, open `build/YTM Glow.app`, load the
+Setup: build with `scripts/build-app.sh`, open `build/Lumioke.app`, load the
 extension (README → "Load the browser extension"), and sign in to
 music.youtube.com in Chrome.
 
 To watch what the app is doing:
 
 ```sh
-log stream --level info --predicate 'subsystem == "io.github.saandeepb.ytmglow"'
+log stream --level info --predicate 'subsystem == "io.github.saandeepb.lumioke"'
 ```
 
 ## 1. Real YouTube Music in Chrome
@@ -44,7 +44,7 @@ log stream --level info --predicate 'subsystem == "io.github.saandeepb.ytmglow"'
 - [ ] Click the karaoke screen, then press Esc: it closes and the setting turns off. Hover: the × button appears and also closes it.
 - [ ] Pick a specific display in the popover; unplug it while playing: the karaoke screen moves to another non-main display or closes. With only the built-in display and *Automatic*, it never appears.
 - [ ] Full-screen apps on the other display, and Spaces switching: the karaoke screen stays on its display.
-- [ ] Activity Monitor while the karaoke screen plays: note YTM Glow and WindowServer CPU (Karaoke redraws the current line up to 60 times a second; on the built-in display YTM Glow measured ~1.4 %).
+- [ ] Activity Monitor while the karaoke screen plays: note Lumioke and WindowServer CPU (Karaoke redraws the current line up to 60 times a second; on the built-in display Lumioke measured ~1.4 %).
 
 ## 1c. Beat visualizer (songs without lyrics)
 
@@ -97,15 +97,15 @@ log stream --level info --predicate 'subsystem == "io.github.saandeepb.ytmglow"'
 - [ ] Close the lid (or Apple menu → Sleep) while music plays. Wake: the app is still running, the extension reconnects, and glow and lyrics resume when music plays.
 - [ ] With **Show on lock screen** off (the default): lock the screen (⌃⌘Q) while music plays. Overlays are not shown on the lock screen. Unlock: overlays are back.
 - [ ] With **Show on lock screen** on: follow the step-by-step checklist in [LOCK_SCREEN.md](LOCK_SCREEN.md#what-you-must-test-by-hand).
-- [ ] **Keep display awake while playing** on: the display doesn't sleep while music plays (`pmset -g assertions` lists "YTM Glow: music is playing"); after pausing it sleeps normally.
-- [ ] Leave the Mac idle with nothing playing for 10 minutes: Activity Monitor shows YTM Glow at ~0% CPU.
+- [ ] **Keep display awake while playing** on: the display doesn't sleep while music plays (`pmset -g assertions` lists "Lumioke: music is playing"); after pausing it sleeps normally.
+- [ ] Leave the Mac idle with nothing playing for 10 minutes: Activity Monitor shows Lumioke at ~0% CPU.
 
 ## 6. Settings and performance
 
 - [ ] Each control in the popover takes effect immediately: glow on/off, music sync / steady, thickness, intensity, album/custom colors (both wells), lyrics on/off, style, colors, size, timing.
 - [ ] Settings survive quitting and relaunching the app.
-- [ ] **Open at login**: turn on (from the built app, ideally in /Applications). If macOS asks, allow it in System Settings → General → Login Items. Log out and back in: YTM Glow starts with no Dock icon. Turn off: it no longer starts.
+- [ ] **Open at login**: turn on (from the built app, ideally in /Applications). If macOS asks, allow it in System Settings → General → Login Items. Log out and back in: Lumioke starts with no Dock icon. Turn off: it no longer starts.
 - [ ] The app icon shows in Finder, Login Items and the "Browser extension…" alert; the extension shows its icon in chrome://extensions and the toolbar.
-- [ ] With music playing, Activity Monitor → CPU: note YTM Glow and WindowServer %. Expected: YTM Glow ~1–3 %. WindowServer rises by roughly 5–15 points with music sync on two 5K displays (less on one display, ~0 in steady mode).
+- [ ] With music playing, Activity Monitor → CPU: note Lumioke and WindowServer %. Expected: Lumioke ~1–3 %. WindowServer rises by roughly 5–15 points with music sync on two 5K displays (less on one display, ~0 in steady mode).
 - [ ] The app has no Dock icon and no window besides the popover and overlays.
 - [ ] No permission prompts appear (no Screen Recording, Microphone, Accessibility). Chrome shows no "local network access" prompt.

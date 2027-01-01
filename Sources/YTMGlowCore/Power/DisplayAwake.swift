@@ -44,7 +44,7 @@ public final class PowerAssertionDisplayAwake: DisplaySleepPreventing {
 /// option is on. Pausing, stopping, or a stale browser releases it.
 @MainActor
 public final class DisplayAwakeController {
-    public static let reason = "YTM Glow: music is playing"
+    public static let reason = "Lumioke: music is playing"
 
     private let assertion: DisplaySleepPreventing
     public private(set) var enabled = false

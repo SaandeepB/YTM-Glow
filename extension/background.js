@@ -1,7 +1,7 @@
 /*
- * YTM Glow Bridge — service worker.
+ * Lumioke Bridge — service worker.
  *
- * Holds one WebSocket to the YTM Glow app on 127.0.0.1 and relays messages
+ * Holds one WebSocket to the Lumioke app on 127.0.0.1 and relays messages
  * from YouTube Music tabs. Reconnects with backoff while any tab is open.
  */
 importScripts('lib/core.js');
@@ -14,7 +14,7 @@ const ports = new Map();
 let socket = null;
 let reconnectTimer = null;
 let keepAliveTimer = null;
-let appConfig = { wantLevels: false };
+let appConfig = { wantLevels: false, wantVoice: false };
 const backoff = new C.Backoff({ min: 500, max: 5000 });
 const status = { connected: false, since: Date.now(), port: C.DEFAULT_PORT, lastError: null };
 
@@ -36,12 +36,12 @@ chrome.runtime.onConnect.addListener((port) => {
     send({ type: 'clear', source: C.sourceId(tabId) });
   });
 
-  port.postMessage({ type: 'config', wantLevels: appConfig.wantLevels });
+  port.postMessage({ type: 'config', ...appConfig });
   ensureSocket();
 });
 
 function relayFromTab(tabId, message) {
-  if (!message || (message.type !== 'state' && message.type !== 'levels')) return;
+  if (!message || !['state', 'levels', 'voice'].includes(message.type)) return;
   ensureSocket();
   send({ ...message, source: C.sourceId(tabId) });
 }
@@ -102,8 +102,8 @@ async function ensureSocket() {
     const message = C.parseAppMessage(event.data);
     if (!message) return;
     if (message.type === 'welcome' || message.type === 'config') {
-      appConfig = { wantLevels: message.wantLevels };
-      broadcastToTabs({ type: 'config', wantLevels: appConfig.wantLevels });
+      appConfig = { wantLevels: message.wantLevels, wantVoice: message.wantVoice };
+      broadcastToTabs({ type: 'config', ...appConfig });
     }
   };
 
@@ -115,14 +115,14 @@ async function ensureSocket() {
     setConnected(false);
     // Without the app there is nothing to measure levels for.
     if (appConfig.wantLevels) {
-      appConfig = { wantLevels: false };
-      broadcastToTabs({ type: 'config', wantLevels: false });
+      appConfig = { wantLevels: false, wantVoice: false };
+      broadcastToTabs({ type: 'config', ...appConfig });
     }
     if (ports.size > 0) scheduleReconnect();
   };
 
   ws.onerror = () => {
-    status.lastError = 'Could not reach the YTM Glow app';
+    status.lastError = 'Could not reach the Lumioke app';
   };
 }
 
@@ -174,6 +174,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (socket) {
     const old = socket;
     socket = null;
+    clearInterval(keepAliveTimer); // old.onclose ignores a socket that's been replaced
+    keepAliveTimer = null;
     old.close();
     setConnected(false);
   }

@@ -8,15 +8,19 @@ struct SettingsView: View {
     @ObservedObject var lockScreen: LockScreenController
     @ObservedObject var launchAtLogin: LaunchAtLogin
     var extensionSetup: ExtensionSetup
+    @ObservedObject var license: LicenseManager
+    @ObservedObject var players: DesktopPlayerMonitor
     var onQuit: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Header(engine: engine)
             NowPlayingCard(engine: engine)
-            GlowSection(settings: settings, engine: engine)
+            if let config = license.config { LicenseSection(license: license, config: config) }
+            if license.isEntitled { GlowSection(settings: settings, engine: engine) }
             LyricsSection(settings: settings, engine: engine)
             KaraokeScreenSection(settings: settings)
+            PlayersSection(settings: settings, players: players)
             ExperimentalSection(settings: settings, lockScreen: lockScreen)
             GeneralSection(launchAtLogin: launchAtLogin, extensionSetup: extensionSetup, onQuit: onQuit)
         }
@@ -39,7 +43,7 @@ private struct Header: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5)
                 .frame(width: 22, height: 18)
                 .shadow(color: Color(red: 1, green: 0.36, blue: 0.78).opacity(0.6), radius: 4)
-            Text("YTM Glow").font(.headline)
+            Text("Lumioke").font(.headline)
             Spacer()
             StatusPill(text: statusText, color: statusColor)
         }
@@ -49,7 +53,7 @@ private struct Header: View {
         switch engine.bridgeStatus {
         case .starting: return "Starting…"
         case .failed: return "Bridge error"
-        case .listening: return engine.isConnected ? "Connected" : "Waiting for browser"
+        case .listening: return engine.isConnected ? "Connected" : "Waiting for music"
         }
     }
 
@@ -121,7 +125,7 @@ private struct NowPlayingCard: View {
 
     private var hint: String {
         if case let .failed(message) = engine.bridgeStatus { return message }
-        return engine.isConnected ? "Play something in YouTube Music" : "Open music.youtube.com in Chrome"
+        return engine.isConnected ? "Play a song to begin" : "Play YouTube Music in Chrome, or turn on Spotify below"
     }
 
     private var lyricsText: String {
@@ -261,7 +265,9 @@ private struct LyricsSection: View {
             .font(.caption)
             .help("Your language. Film songs are often released in several languages with the same title; this picks your language's version when YouTube Music doesn't say which it is.")
 
-            SwitchRow(title: "Beat animation when there are no lyrics", isOn: $settings.beatWhenNoLyrics)
+            if settings.proUnlocked {
+                SwitchRow(title: "Beat animation when there are no lyrics", isOn: $settings.beatWhenNoLyrics)
+            }
             SwitchRow(title: "Keep display awake while playing", isOn: $settings.keepDisplayAwake)
 
             if case .failed = engine.lyricsStatus {
@@ -294,6 +300,8 @@ private struct KaraokeScreenSection: View {
                 .labelsHidden()
             }
             .font(.caption)
+            SwitchRow(title: "Color male and female voices", isOn: $settings.singerColors)
+                .help("Listens to the song on this Mac to tell the singers apart. Needs YouTube Music; with other apps, mark singers with M, F and B.")
             Text(caption)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -307,6 +315,68 @@ private struct KaraokeScreenSection: View {
             return "Connect a second display, or pick this one, to use the karaoke screen."
         }
         return "Full-screen karaoke on that display while music plays. Press Esc or the × to close."
+    }
+}
+
+private struct PlayersSection: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var players: DesktopPlayerMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SwitchRow(title: "Follow the Spotify app", isOn: $settings.spotifyEnabled)
+            SwitchRow(title: "Follow the Apple Music app", isOn: $settings.appleMusicEnabled)
+            if !players.denied.isEmpty {
+                Button("Allow Lumioke in System Settings → Automation") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+                }
+                .font(.caption2)
+            }
+        }
+        .padding(.horizontal, 12)
+        .help("Reads the current song from the desktop app; macOS asks for permission once. YouTube Music uses the browser extension. The glow stays steady because these apps don't share their audio.")
+    }
+}
+
+private struct LicenseSection: View {
+    @ObservedObject var license: LicenseManager
+    let config: LicenseConfig
+    @State private var key = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if license.isEntitled {
+                HStack {
+                    Label("Pro is on", systemImage: "checkmark.seal")
+                    Spacer()
+                    Button("Remove from this Mac") { Task { await license.deactivate() } }
+                }
+            } else {
+                Text("Light up your screen with Pro").font(.system(size: 13, weight: .semibold))
+                Text("Edge glow in the album's colors that moves with the beat, and beat visuals for songs without lyrics.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button(config.price.isEmpty ? "Get Pro" : "Get Pro for \(config.price)") { NSWorkspace.shared.open(config.checkoutURL) }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                HStack {
+                    TextField("License key from your email", text: $key).textFieldStyle(.roundedBorder).onSubmit(activate)
+                    Button("Activate", action: activate).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if license.hasKey {
+                    Button("Check my license again") { Task { await license.refresh(force: true) } }
+                }
+            }
+            if let message = license.message {
+                Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.caption)
+        .disabled(license.isBusy)
+        .padding(.horizontal, 12)
+    }
+
+    private func activate() {
+        Task { await license.activate(key) }
     }
 }
 

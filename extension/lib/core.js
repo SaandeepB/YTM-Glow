@@ -1,5 +1,5 @@
 /*
- * YTM Glow Bridge — shared, side-effect-free helpers.
+ * Lumioke Bridge — shared, side-effect-free helpers.
  * Loaded as a classic script by the content script and service worker, and
  * via require() by the Node unit tests.
  */
@@ -23,6 +23,9 @@
   const TICK_PAUSED_MS = 5000;
   /** Audio levels are sampled about 30 times a second. */
   const LEVELS_INTERVAL_MS = 33;
+
+  /** Clips for telling singers apart: 2.048 s at 16 kHz, once a second. */
+  const VOICE = { sampleRate: 16000, samples: 32768, intervalMs: 1000 };
 
   const BANDS = {
     bass: [30, 160],
@@ -76,6 +79,20 @@
       mid: round(bandAverage(frequencyData, binHz, BANDS.mid[0], BANDS.mid[1])),
       high: round(bandAverage(frequencyData, binHz, BANDS.high[0], BANDS.high[1])),
     };
+  }
+
+  /** Float samples as base64 16-bit little-endian PCM, or null for (near) silence. */
+  function encodePcm(samples) {
+    let peak = 0;
+    for (const value of samples) peak = Math.max(peak, Math.abs(value));
+    if (peak < 0.002) return null;
+    // Full scale, so a low player volume doesn't cost precision.
+    const bytes = new Uint8Array(samples.length * 2);
+    const view = new DataView(bytes.buffer);
+    for (let i = 0; i < samples.length; i++) view.setInt16(i * 2, Math.round((samples[i] / peak) * 32767), true);
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(text);
   }
 
   /** Track info from navigator.mediaSession.metadata, or null when there is none. */
@@ -161,7 +178,7 @@
     switch (message.type) {
       case 'welcome':
       case 'config':
-        return { type: message.type, wantLevels: message.wantLevels === true };
+        return { type: message.type, wantLevels: message.wantLevels === true, wantVoice: message.wantVoice === true };
       case 'pong':
         return { type: 'pong' };
       default:
@@ -193,11 +210,13 @@
     DEFAULT_PORT,
     PORT_NAME,
     LEVELS_INTERVAL_MS,
+    VOICE,
     BANDS,
     sanitizePort,
     wsUrl,
     sourceId,
     computeBands,
+    encodePcm,
     readTrack,
     readPlayback,
     buildState,

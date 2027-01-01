@@ -81,7 +81,7 @@ final class GlowController {
     }
 
     func update() {
-        let shouldShow = settings.glowEnabled && engine.isPlaying
+        let shouldShow = settings.showsGlow && engine.isPlaying
         if shouldShow && !shown {
             show()
         } else if !shouldShow && shown {

@@ -63,6 +63,8 @@ public final class PlayerEngine: ObservableObject {
 
     /// Audio levels from the active source, ~30 Hz. Not published, to keep SwiftUI out of the hot path.
     public var onLevels: ((LevelsMessage) -> Void)?
+    /// Clips of the active source for singer detection. Never called during ads.
+    public var onVoice: ((VoiceMessage) -> Void)?
     private var levelObservers: [(LevelsMessage) -> Void] = []
 
     /// Adds another consumer of audio levels (alongside `onLevels`).
@@ -149,6 +151,9 @@ public final class PlayerEngine: ObservableObject {
             guard Self.sourceKey(client, levels.source) == activeSourceKey else { return }
             onLevels?(levels)
             for observer in levelObservers { observer(levels) }
+        case let .voice(voice):
+            guard Self.sourceKey(client, voice.source) == activeSourceKey, isPlaying else { return }
+            onVoice?(voice)
         case let .clear(source):
             sources[Self.sourceKey(client, source)] = nil
             reselect()
@@ -253,12 +258,15 @@ public final class PlayerEngine: ObservableObject {
     private func armStaleTimer() {
         staleWork?.cancel()
         staleWork = nil
-        guard let key = activeSourceKey, sources[key]?.clock?.isPlaying == true else { return }
+        guard let key = activeSourceKey, let source = sources[key], source.clock?.isPlaying == true else { return }
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated { self?.markStale(key) }
         }
         staleWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + staleAfter, execute: work)
+        // Counted from this source's own last report: other tabs' reports also
+        // land here and must not keep a hung one alive.
+        let remaining = max(0, staleAfter - (now() - source.updatedAt))
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
     }
 
     /// Freezes a source that stopped reporting, so the glow and lyrics stop.

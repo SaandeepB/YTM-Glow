@@ -26,3 +26,6 @@ extension/.e2e-profile/
 *.pem
 *.p12
 *.key
+
+# Release output (scripts/release.sh)
+dist/

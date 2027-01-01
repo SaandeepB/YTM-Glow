@@ -17,12 +17,14 @@ final class StageController {
     private let presenter: LyricsPresenter
     private let settings: AppSettings
     private let appearance: LyricsAppearance
+    private let singers: SingerStore
     private var window: StageWindow?
     private var subscriptions: Set<AnyCancellable> = []
     private var pausedSince: Date?
     private var pauseCheck: DispatchWorkItem?
 
-    init(engine: PlayerEngine, presenter: LyricsPresenter, settings: AppSettings, appearance: LyricsAppearance, beat: BeatMeter) {
+    init(engine: PlayerEngine, presenter: LyricsPresenter, settings: AppSettings, appearance: LyricsAppearance, beat: BeatMeter, singers: SingerStore) {
+        self.singers = singers
         self.beat = beat
         self.engine = engine
         self.presenter = presenter
@@ -78,10 +80,15 @@ final class StageController {
         if window == nil {
             let window = StageWindow(frame: screen.frame)
             window.onClose = { [weak self] in self?.settings.stageEnabled = false }
-            let view = StageView(presenter: presenter, engine: engine, appearance: appearance, beat: beat) { [weak self] in
+            window.onKey = { [weak self] key in
+                guard let self, let singer = Singer.allCases.first(where: { $0.key == key }) else { return false }
+                self.singers.mark(singer, track: self.engine.track, line: self.presenter.frame.currentOrNextLine)
+                return true
+            }
+            let view = StageView(presenter: presenter, engine: engine, appearance: appearance, singers: singers, beat: beat) { [weak self] in
                 self?.settings.stageEnabled = false
             }
-            let hosting = NSHostingView(rootView: view)
+            let hosting = StageHostingView(rootView: view)
             hosting.autoresizingMask = [.width, .height]
             window.contentView = hosting
             window.alphaValue = 0
@@ -115,9 +122,16 @@ final class StageController {
     }
 }
 
+/// Lets the buttons work on the first click, while another app has focus.
+private final class StageHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 /// Opaque full-screen window that can take key focus (for Esc) but doesn't grab it.
 final class StageWindow: NSWindow {
     var onClose: (() -> Void)?
+    /// Gets uppercase characters typed without ⌘ or ⌃; returns whether it used one.
+    var onKey: ((String) -> Bool)?
 
     init(frame: NSRect) {
         super.init(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -136,7 +150,10 @@ final class StageWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { onClose?() } else { super.keyDown(with: event) }
+        if event.keyCode == 53 { return onClose?() ?? () }
+        if event.modifierFlags.isDisjoint(with: [.command, .control]), let key = event.charactersIgnoringModifiers?.uppercased(),
+           onKey?(key) == true { return }
+        super.keyDown(with: event)
     }
 
     override func cancelOperation(_ sender: Any?) {
