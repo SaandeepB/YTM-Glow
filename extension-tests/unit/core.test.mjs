@@ -113,12 +113,19 @@ test('isTapSafeSource only allows same-origin media', () => {
 });
 
 test('parseAppMessage accepts only known app messages', () => {
-  assert.deepEqual(C.parseAppMessage('{"type":"welcome","v":1,"wantLevels":true}'), { type: 'welcome', wantLevels: true });
-  assert.deepEqual(C.parseAppMessage('{"type":"config","wantLevels":"yes"}'), { type: 'config', wantLevels: false });
+  assert.deepEqual(C.parseAppMessage('{"type":"welcome","v":1,"wantLevels":true}'), { type: 'welcome', wantLevels: true, wantVoice: false });
+  assert.deepEqual(C.parseAppMessage('{"type":"config","wantLevels":"yes"}'), { type: 'config', wantLevels: false, wantVoice: false });
+  assert.equal(C.parseAppMessage('{"type":"config","wantLevels":true,"wantVoice":true}').wantVoice, true);
   assert.deepEqual(C.parseAppMessage('{"type":"pong"}'), { type: 'pong' });
   assert.equal(C.parseAppMessage('{"type":"eval","code":"x"}'), null);
   assert.equal(C.parseAppMessage('not json'), null);
   assert.equal(C.parseAppMessage('null'), null);
+});
+
+test('encodePcm scales to 16-bit PCM and skips silence', () => {
+  const bytes = Buffer.from(C.encodePcm(new Float32Array([0, 0.25, -0.5])), 'base64');
+  assert.deepEqual([0, 2, 4].map((i) => bytes.readInt16LE(i)), [0, 16384, -32767]);
+  assert.equal(C.encodePcm(new Float32Array(16)), null);
 });
 
 test('Backoff grows exponentially, caps, and resets', () => {

@@ -1,7 +1,7 @@
 {
   "name": "ytm-glow-extension-tests",
   "private": true,
-  "description": "Tests for the YTM Glow Bridge browser extension (kept outside extension/ so Chrome never sees node_modules).",
+  "description": "Tests for the Lumioke Bridge browser extension (kept outside extension/ so Chrome never sees node_modules).",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

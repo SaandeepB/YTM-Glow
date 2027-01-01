@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/images/icon.png" width="128" alt="YTM Glow icon"></p>
+<p align="center"><img src="docs/images/icon.png" width="128" alt="Lumioke icon"></p>
 
-# YTM Glow
+# Lumioke
 
 A personal macOS menu bar app that turns what's playing in **YouTube Music**
 into light and lyrics:
@@ -73,11 +73,11 @@ You need Xcode 15+ (or a Swift 5.9+ toolchain with the macOS SDK).
 ```sh
 git clone https://github.com/SaandeepB/YTM-Glow.git
 cd YTM-Glow
-scripts/build-app.sh            # → build/YTM Glow.app (release, ad-hoc signed)
-open "build/YTM Glow.app"
+scripts/build-app.sh            # → build/Lumioke.app (release, ad-hoc signed)
+open "build/Lumioke.app"
 ```
 
-Optionally drag `build/YTM Glow.app` to `/Applications`. Because it's ad-hoc
+Optionally drag `build/Lumioke.app` to `/Applications`. Because it's ad-hoc
 signed (not notarized), the first launch from Finder may need right-click →
 **Open**.
 
@@ -85,8 +85,8 @@ For development, `swift run YTMGlow` runs the app without bundling.
 
 ## Load the browser extension
 
-1. Click the YTM Glow menu bar icon → **Browser extension…**. This copies the
-   extension to `~/Library/Application Support/YTMGlow/ChromeExtension` and
+1. Click the Lumioke menu bar icon → **Browser extension…**. This copies the
+   extension to `~/Library/Application Support/Lumioke/ChromeExtension` and
    shows it in Finder. (Or use the `extension/` folder of this repo.)
 2. Open `chrome://extensions` (or `brave://extensions`, `edge://extensions`,
    Arc → Extensions → Manage), turn on **Developer mode**.
@@ -97,6 +97,15 @@ For development, `swift run YTMGlow` runs the app without bundling.
 
 The extension's toolbar popup shows whether it's connected to the app.
 
+## Spotify and Apple Music
+
+Popover → **Follow the Spotify app** / **Follow the Apple Music app**. These
+read the desktop apps over AppleScript (macOS asks for Automation permission
+once), so no extension is needed. The glow is steady because the apps don't
+share their audio, and Apple Music uses the default colors instead of album
+art. Spotify's web player isn't supported. Other players can connect through
+[docs/PROTOCOL.md](docs/PROTOCOL.md).
+
 ## Use
 
 Click the menu bar icon:
@@ -105,14 +114,23 @@ Click the menu bar icon:
   album-art vs custom colors (two color wells).
 - **Lyrics**: on/off, style (Beam / Cascade / Capsule), animation (Light up /
   Pop / Karaoke), album-art vs custom highlight color, size, a timing offset
-  (+ shows lyrics later), *Script* (Any / English letters / తెలుగు / हिन्दी /
-  தமிழ் / …), *Beat animation when there are no lyrics* (on by default), and
-  *Keep display awake while playing*.
+  (+ shows lyrics later), *Indian* (English letters / Original script),
+  *Language* (Auto / Telugu / Hindi / Tamil / …), *Beat animation when there
+  are no lyrics* (on by default), and *Keep display awake while playing*.
 - **Karaoke screen**: on/off and which display (*Automatic* = the first display
   without the menu bar; with only one display it stays off unless you pick
   it). It opens while music plays, stays through pauses up to 30 s, and closes
   when the music stops. Press **Esc** (click it first) or the **×** to close.
   It never takes keyboard focus on its own.
+  - **Duet colors**: male voices are blue, female voices pink. With YouTube
+    Music a small voice model on your Mac listens to each line as it plays. The
+    first time through, a color can settle a second or two into a line; after
+    that it's remembered, so each singer sees their color coming. Lines it isn't
+    sure about stay uncolored. It can't hear two people singing at once, and
+    deep female or high male voices are its usual mistakes.
+  - Correct it with **M**, **F** or **B** (male, female, both), or move the mouse
+    and use the buttons. Spotify and Apple Music don't share their audio, so
+    there you mark the singers yourself.
 - **Show on lock screen** (experimental, private API).
 - **Open at login** (uses `SMAppService`; macOS may ask you to allow it in
   System Settings → General → Login Items, and the popover links there).
@@ -124,7 +142,7 @@ and whether beat sync is active.
 ## How it works
 
 ```
-music.youtube.com tab                    Chrome extension                     YTM Glow.app
+music.youtube.com tab                    Chrome extension                     Lumioke.app
 ┌──────────────────────────┐   port    ┌──────────────────────┐  WebSocket  ┌──────────────────────────┐
 │ content.js               │ ────────▶ │ background.js        │ ──────────▶ │ BridgeServer 127.0.0.1   │
 │  mediaSession.metadata   │  state    │ (service worker)     │  JSON       │ PlayerEngine             │
@@ -159,7 +177,7 @@ music.youtube.com tab                    Chrome extension                     YT
   compositing, capped at 24 updates a second. When nothing plays the windows
   are ordered out, so the app idles at 0 % CPU.
 - **Lyrics**: fetched from [LRCLIB](https://lrclib.net) (free, no key) and cached
-  on disk in `~/Library/Caches/YTMGlow/lyrics`. Titles and artists are cleaned
+  on disk in `~/Library/Caches/Lumioke/lyrics`. Titles and artists are cleaned
   first (drops "(Official Video)", "feat. …", "- Topic", "VEVO", release
   notes like "- Remastered 2011"). The app tries `/api/get` (exact match, then
   without album, then with only the first artist), then `/api/search` and picks
@@ -173,8 +191,21 @@ music.youtube.com tab                    Chrome extension                     YT
 
 LRCLIB has synced lyrics for most popular Indian film songs. Each song may
 exist in the original script (తెలుగు, हिन्दी, தமிழ்…), romanized in English
-letters, or both. YTM Glow handles the extra wrinkles:
+letters, or both. Lumioke handles the extra wrinkles:
 
+- **English letters by default.** Popover → Lyrics → *Indian*: **English
+  letters** (default) or **Original script**.
+  - English letters uses a romanized version from LRCLIB when one exists.
+  - Otherwise it transliterates the Telugu, Hindi, Tamil, Kannada, Malayalam,
+    Bengali, Punjabi, Gujarati or Odia lyrics on your Mac, offline. The output
+    is everyday spelling, not scholarly notation: "challani gaali nadi meeda",
+    "mera dil tere liye", "nadhi mel kulir kaatru".
+  - Long vowels are doubled, Hindi's silent "a" is dropped ("mujhko", not
+    "mujhako"), and Tamil consonants are spelled as sung.
+  - Word timing is still worked out from the original script, so each English
+    word lights up in step.
+  - The popover shows "Synced · English letters" when lyrics were
+    transliterated.
 - **Right language version.** Pan-Indian films release the same song in
   several languages with the same title and singer, and LRCLIB entries are
   sometimes filed under the wrong album. In testing, every top result for the
@@ -183,11 +214,9 @@ letters, or both. YTM Glow handles the extra wrinkles:
   candidate's script and never shows another language's version. If needed it
   searches further ("Srivalli Telugu", "Srivalli Pushpa") to find the right
   one. If none exists, the beat visualizer shows instead of wrong lyrics.
-- **Lyrics script setting.** Popover → Lyrics → *Script*. Choose తెలుగు (or
-  हिन्दी, தமிழ், ಕನ್ನಡ, മലയാളം…) to prefer lyrics in that script, or *English
-  letters* for romanized lyrics. It falls back to the other writing if that's
-  all there is. Picking your language also helps when YouTube Music's metadata
-  doesn't name the language.
+- **Your language.** Popover → Lyrics → *Language* (Auto, Telugu, Hindi,
+  Tamil…). When YouTube Music doesn't say which language version is playing,
+  this picks yours over other languages' versions, in either writing mode.
 - **Film-song titles are cleaned up.** `(From "Movie")`, `(Telugu Version)`,
   "Lyrical", "Full Video Song" and `Song | Movie | Actor` are removed before
   searching.
@@ -200,11 +229,15 @@ and Chuttamalle all come back in Telugu script or romanized, never in another
 language's script. To re-run: `YTMGLOW_LIVE_LRCLIB=1 swift test --filter
 LiveIndianLyricsTests`.
 
-<img src="docs/images/telugu-karaoke-screen.png" width="760" alt="Karaoke screen with a Telugu line, the first three words swept in pink">
+<img src="docs/images/telugu-english-karaoke-screen.png" width="760" alt="Karaoke screen with a Telugu line in English letters: Challani gaali nadi meeda paata paadindi">
+
+With *Original script*:
+
+<img src="docs/images/telugu-karaoke-screen.png" width="560" alt="The same line in Telugu script">
 
 ### Word timing is estimated
 
-LRCLIB lyrics are timed per **line**, not per word. YTM Glow estimates when
+LRCLIB lyrics are timed per **line**, not per word. Lumioke estimates when
 each word is sung: every word gets a share of the line weighted by its
 syllable count (vowel groups for Latin, Cyrillic and Greek script, one per
 Hangul block, one per Chinese/Japanese character), sung at a natural pace and
@@ -222,7 +255,8 @@ Use the timing offset if a whole song runs early or late.
   origin. Only extensions and native clients can connect.
 - The extension asks for one permission (`storage`, for the port setting) and
   only runs on `https://music.youtube.com/*`.
-- No macOS permissions: no Screen Recording, Microphone or Accessibility.
+- No Screen Recording, Microphone or Accessibility permission. Automation is
+  requested only if you turn on Spotify or Apple Music.
   It doesn't use the private MediaRemote / Now Playing APIs.
 - The only private API is the optional lock-screen display (SkyLight), and it
   is never called unless you turn that option on.
@@ -230,12 +264,22 @@ Use the timing offset if a whole song runs early or late.
   the WebSocket is opened from the extension's service worker, and the
   automated test connects without a prompt in Chromium 156.
 
+## Singer detection
+
+`Resources/SingerVoice.mlpackage` is an int8 Core ML conversion (15 MB, about
+7 ms per clip) of [voice-gender-classifier](https://github.com/JaesungHuh/voice-gender-classifier)
+(MIT), made by `scripts/convert-voice-model.py`. The extension sends 2-second
+clips over the local WebSocket only while the karaoke screen is on; they are
+scored in memory and dropped. On 35 solo singers (109 line-length clips) it
+called 81 % of lines and got 98 % of those right; the cut-offs were tuned on the
+same clips, so expect a little less.
+
 ## Performance
 
 Measured on an Apple silicon Mac with **two 5K displays**, music sync on, Beam
 lyrics, 120 BPM test track (Activity Monitor-style `top` samples):
 
-| | YTM Glow CPU | WindowServer CPU |
+| | Lumioke CPU | WindowServer CPU |
 |---|---|---|
 | Nothing playing | 0.0 % | baseline |
 | Playing (glow + lyrics) | ~1.3 % | +6 to +16 points over baseline |
@@ -250,7 +294,7 @@ expect less on a single built-in display.
 
 ```sh
 swift build
-swift test                                   # 68 Swift tests: parser, timing, cleanup,
+swift test                                   # Swift tests: parser, timing, cleanup,
                                              # palette, protocol, LRCLIB client, cache,
                                              # and a loopback WebSocket integration suite
 
@@ -259,6 +303,7 @@ npm test                                     # extension unit tests (Node, no in
 npm install && npx playwright install chromium
 npm run test:e2e                             # loads the unpacked extension in Chromium against
                                              # a mock YouTube Music page and a fake app server
+node live/ytm.live.mjs                       # real music.youtube.com, silent, in a visible window
 node demo/demo.mjs --headed                  # drives the real app with a fake player
                                              # posing as a real song (real lyrics + colors)
 ```
@@ -272,10 +317,9 @@ full-screen apps, sleep/wake, lock screen) is in
 
 ## Not yet verified
 
-- Real music.youtube.com in a real browser. The extension is tested against a
-  mock page that imitates YouTube Music's `mediaSession` and `<video>`, and
-  the full app is tested end to end with that mock. If YouTube Music changes how
-  it exposes playback, the content script may need an update.
+- Spotify and Apple Music against the real apps. The conversion and engine are
+  unit tested with made-up replies.
+- A real purchase. Licensing is tested against a fake store.
 - Glow above full-screen apps, multiple-display hot-plug, sleep/wake, and the
   look of each lyrics style. These need eyes on a screen; see MANUAL_QA.md.
 - Brave, Edge and Arc (only Chromium was automated).
@@ -291,7 +335,20 @@ full-screen apps, sleep/wake, lock screen) is in
 - **"Waiting for browser"**: check the extension is loaded and enabled, and
   reload the YouTube Music tab.
 - **Steady glow, "Click the YTM tab"**: click once inside the YouTube Music page.
-- **Logs**: `log stream --level info --predicate 'subsystem == "io.github.saandeepb.ytmglow"'`
+- **Logs**: `log stream --level info --predicate 'subsystem == "io.github.saandeepb.lumioke"'`
+
+## Releasing
+
+`scripts/release.sh` builds a signed, notarized `dist/Lumioke.dmg` and the
+Chrome Web Store zip; its header lists the settings it needs. In release
+builds lyrics, the karaoke screen and player support are free; **Pro** (edge
+glow, beat visuals) needs a [Dodo Payments](https://dodopayments.com) license
+key. Keep lyrics out of Pro: the app has no license to sell them. Builds without a `PRODUCT_ID` (including `build-app.sh` on its own)
+have Pro on. The key is re-checked daily, with 7 days of offline use.
+
+The download page is `site/` (static, no build step). Set the two links at the
+bottom of `site/index.html`, then upload the folder to a host that allows
+commercial use, such as Cloudflare Pages.
 
 ## Icons and previews
 
@@ -308,7 +365,7 @@ Sources/YTMGlow/       menu bar app: overlays, popover, settings
 Tests/YTMGlowCoreTests Swift Testing suites + fixtures
 extension/             the unpacked Chrome extension (MV3)
 extension-tests/       Node unit tests, Playwright e2e, demo script (kept out of extension/)
-scripts/build-app.sh   builds and ad-hoc signs build/YTM Glow.app
+scripts/build-app.sh   builds and ad-hoc signs build/Lumioke.app
 scripts/make-icon.swift draws the app and extension icons
 docs/                  PROTOCOL.md, MANUAL_QA.md, LOCK_SCREEN.md
 ```

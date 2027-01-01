@@ -46,7 +46,7 @@ final class FakeAssertion: DisplaySleepPreventing {
 
     @Test func realPowerAssertionIsVisibleToTheSystem() throws {
         let assertion = PowerAssertionDisplayAwake()
-        #expect(assertion.hold(reason: "YTM Glow test assertion"))
+        #expect(assertion.hold(reason: "Lumioke test assertion"))
         #expect(assertion.isHeld)
         #expect(assertion.hold(reason: "again"), "holding twice is a no-op")
 
@@ -54,7 +54,7 @@ final class FakeAssertion: DisplaySleepPreventing {
         #expect(IOPMCopyAssertionsByProcess(&byProcess) == kIOReturnSuccess)
         let dictionary = byProcess?.takeRetainedValue() as? [NSNumber: [[String: Any]]] ?? [:]
         let ours = dictionary[NSNumber(value: getpid())] ?? []
-        #expect(ours.contains { ($0[kIOPMAssertionNameKey] as? String) == "YTM Glow test assertion" })
+        #expect(ours.contains { ($0[kIOPMAssertionNameKey] as? String) == "Lumioke test assertion" })
         #expect(ours.contains { ($0[kIOPMAssertionTypeKey] as? String) == kIOPMAssertionTypePreventUserIdleDisplaySleep })
 
         assertion.release()
@@ -62,7 +62,7 @@ final class FakeAssertion: DisplaySleepPreventing {
         var after: Unmanaged<CFDictionary>?
         _ = IOPMCopyAssertionsByProcess(&after)
         let remaining = (after?.takeRetainedValue() as? [NSNumber: [[String: Any]]])?[NSNumber(value: getpid())] ?? []
-        #expect(!remaining.contains { ($0[kIOPMAssertionNameKey] as? String) == "YTM Glow test assertion" })
+        #expect(!remaining.contains { ($0[kIOPMAssertionNameKey] as? String) == "Lumioke test assertion" })
     }
 }
 

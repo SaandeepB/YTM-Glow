@@ -69,7 +69,7 @@ final class LockScreenController: ObservableObject {
         guard let space = ensureSpace() else { return }
         glow?.lockScreenSpace = space
 
-        let hasSomethingToShow = engine.track != nil && engine.isPlaying && (settings.lyricsEnabled || settings.glowEnabled)
+        let hasSomethingToShow = engine.track != nil && engine.isPlaying && (settings.lyricsEnabled || settings.showsGlow)
         if hasSomethingToShow {
             showCard(in: space)
             status = .showing
@@ -176,7 +176,7 @@ private struct LockScreenCard: View {
                             animation: appearance.animation, time: presenter.lyricTime, playing: frame.isActive)
                     .id(frame.lineIndex)
                     .transition(.opacity)
-            } else if settings.lyricsEnabled, settings.beatWhenNoLyrics, engine.lyricsStatus.isUnavailable {
+            } else if settings.showsBeatWhenNoLyrics, engine.lyricsStatus.isUnavailable {
                 BeatVisualizer(meter: beat, playing: engine.isPlaying, highlight: appearance.highlight.swiftUI,
                                accent: appearance.accent.swiftUI, barCount: 23, height: 56, barWidth: 8, spacing: 6)
             } else if settings.lyricsEnabled, let next = frame.nextLine {

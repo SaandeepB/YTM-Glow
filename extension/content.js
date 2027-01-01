@@ -1,5 +1,5 @@
 /*
- * YTM Glow Bridge — content script for music.youtube.com.
+ * Lumioke Bridge — content script for music.youtube.com.
  *
  * Reads track metadata from navigator.mediaSession and playback from the
  * page's <video>, and (optionally) taps the audio with Web Audio to measure
@@ -17,6 +17,9 @@
   let portRetry = null;
   let alive = true;
   let wantLevels = false;
+  let wantVoice = false;
+  /** When playback last jumped; a voice clip must not span that. */
+  let jumpedAt = 0;
   let media = null;
   let lastTrackKey = null;
   let lastSentAt = 0;
@@ -32,6 +35,8 @@
     failed: new WeakSet(),
     timer: null,
     waitingForActivation: false,
+    source: null,
+    voice: null, // { context, analyser, buffer, timer }
   };
 
   // ---- Port to the service worker -------------------------------------------------
@@ -77,6 +82,7 @@
     if (!message || typeof message.type !== 'string') return;
     if (message.type === 'config') {
       wantLevels = message.wantLevels === true;
+      wantVoice = message.wantVoice === true;
       if (wantLevels) maybeTap();
       updateLevelsLoop();
       queueState('config');
@@ -91,6 +97,7 @@
     clearInterval(tickTimer);
     clearTimeout(portRetry);
     stopLevels();
+    stopVoice();
   }
 
   // ---- Media element ----------------------------------------------------------------
@@ -98,6 +105,7 @@
   const MEDIA_EVENTS = ['play', 'playing', 'pause', 'seeked', 'ratechange', 'durationchange', 'loadedmetadata', 'ended', 'emptied', 'waiting'];
 
   function onMediaEvent(event) {
+    if (event.type !== 'durationchange') jumpedAt = Date.now();
     queueState(event.type);
     if (event.type === 'play' || event.type === 'playing') maybeTap();
     updateLevelsLoop();
@@ -146,7 +154,10 @@
     if (!alive) return;
     const element = findMedia();
     const track = C.readTrack(navigator.mediaSession && navigator.mediaSession.metadata, location.href);
-    if (C.trackKey(track) !== lastTrackKey) return queueState('track');
+    if (C.trackKey(track) !== lastTrackKey) {
+      jumpedAt = Date.now();
+      return queueState('track');
+    }
     const playing = Boolean(element && !element.paused && !element.ended);
     if (Date.now() - lastSentAt >= C.tickInterval(playing) - 50) queueState('tick');
   }
@@ -227,6 +238,8 @@
 
       tap.tapped.add(element);
       tap.analyser = analyser;
+      tap.source = source;
+      stopVoice(); // belongs to the previous element
       tap.buffer = new Uint8Array(analyser.frequencyBinCount);
       tap.state = 'active';
       tap.context.onstatechange = () => {
@@ -247,6 +260,8 @@
     } else if (!run) {
       stopLevels();
     }
+    if (run && wantVoice) startVoice();
+    else stopVoice();
   }
 
   function stopLevels() {
@@ -259,6 +274,43 @@
     tap.analyser.getByteFrequencyData(tap.buffer);
     const levels = C.computeBands(tap.buffer, tap.context.sampleRate, tap.analyser.fftSize);
     post({ type: 'levels', bass: levels.bass, mid: levels.mid, high: levels.high });
+  }
+
+  // ---- Voice clips (karaoke singer colors) -------------------------------------------
+
+  /** A 16 kHz copy of the audio. Its analyser holds exactly the latest clip. */
+  function startVoice() {
+    if (tap.voice) return;
+    try {
+      const copy = tap.context.createMediaStreamDestination();
+      copy.channelCount = 1;
+      tap.source.connect(copy);
+      const context = new AudioContext({ sampleRate: C.VOICE.sampleRate });
+      const analyser = context.createAnalyser();
+      analyser.fftSize = C.VOICE.samples;
+      context.createMediaStreamSource(copy.stream).connect(analyser);
+      jumpedAt = Date.now();
+      tap.voice = { copy, source: tap.source, context, analyser, buffer: new Float32Array(C.VOICE.samples), timer: setInterval(sendVoice, C.VOICE.intervalMs) };
+    } catch (_) {
+      /* singer colors stay manual */
+    }
+  }
+
+  function stopVoice() {
+    if (!tap.voice) return;
+    const { copy, source, context, timer } = tap.voice;
+    tap.voice = null;
+    clearInterval(timer);
+    source.disconnect(copy);
+    context.close().catch(() => {});
+  }
+
+  function sendVoice() {
+    const clipMs = (C.VOICE.samples / C.VOICE.sampleRate) * 1000;
+    if (!media || media.playbackRate !== 1 || isAd() || Date.now() - jumpedAt < clipMs + 200) return;
+    tap.voice.analyser.getFloatTimeDomainData(tap.voice.buffer);
+    const pcm = C.encodePcm(tap.voice.buffer);
+    if (pcm) post({ type: 'voice', position: media.currentTime, pcm });
   }
 
   // ---- Start ---------------------------------------------------------------------------

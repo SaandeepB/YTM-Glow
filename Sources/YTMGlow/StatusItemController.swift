@@ -10,10 +10,11 @@ final class StatusItemController: NSObject {
     private var outsideClickMonitor: Any?
     private var escapeMonitor: Any?
 
-    init(settings: AppSettings, engine: PlayerEngine, lockScreen: LockScreenController, launchAtLogin: LaunchAtLogin, extensionSetup: ExtensionSetup) {
+    init(settings: AppSettings, engine: PlayerEngine, lockScreen: LockScreenController, launchAtLogin: LaunchAtLogin,
+         extensionSetup: ExtensionSetup, license: LicenseManager, players: DesktopPlayerMonitor) {
         super.init()
         let view = SettingsView(settings: settings, engine: engine, lockScreen: lockScreen, launchAtLogin: launchAtLogin,
-                                extensionSetup: extensionSetup) {
+                                extensionSetup: extensionSetup, license: license, players: players) {
             NSApp.terminate(nil)
         }
         popover.contentViewController = NSHostingController(rootView: view)
@@ -23,7 +24,7 @@ final class StatusItemController: NSObject {
 
         if let button = statusItem.button {
             button.image = MenuBarIcon.make()
-            button.image?.accessibilityDescription = "YTM Glow"
+            button.image?.accessibilityDescription = "Lumioke"
             button.target = self
             button.action = #selector(togglePopover(_:))
         }

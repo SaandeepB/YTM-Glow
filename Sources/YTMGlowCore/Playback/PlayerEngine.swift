@@ -3,7 +3,7 @@ import CoreGraphics
 import Foundation
 
 public protocol LyricsProviding: Sendable {
-    func lyrics(title: String, artist: String, album: String?, duration: Double?, script: LyricsScript?) async -> LyricsOutcome
+    func lyrics(title: String, artist: String, album: String?, duration: Double?, preference: LyricsPreference) async -> LyricsOutcome
 }
 
 extension LyricsService: LyricsProviding {}
@@ -45,10 +45,10 @@ public final class PlayerEngine: ObservableObject {
     public var staleAfter: TimeInterval = 6
     /// Wait for the new track's duration to settle before looking up lyrics.
     public var lyricsDebounce: TimeInterval = 0.6
-    /// Preferred writing system for lyrics (e.g. Telugu script or English
-    /// letters); nil for no preference. Changing it looks the lyrics up again.
-    public var preferredLyricsScript: LyricsScript? {
-        didSet { if preferredLyricsScript != oldValue { retryLyrics() } }
+    /// English letters vs. original script, and the listener's language.
+    /// Changing it looks the lyrics up again.
+    public var lyricsPreference: LyricsPreference = .default {
+        didSet { if lyricsPreference != oldValue { retryLyrics() } }
     }
 
     @Published public private(set) var bridgeStatus: BridgeStatus = .starting
@@ -63,6 +63,8 @@ public final class PlayerEngine: ObservableObject {
 
     /// Audio levels from the active source, ~30 Hz. Not published, to keep SwiftUI out of the hot path.
     public var onLevels: ((LevelsMessage) -> Void)?
+    /// Clips of the active source for singer detection. Never called during ads.
+    public var onVoice: ((VoiceMessage) -> Void)?
     private var levelObservers: [(LevelsMessage) -> Void] = []
 
     /// Adds another consumer of audio levels (alongside `onLevels`).
@@ -149,6 +151,9 @@ public final class PlayerEngine: ObservableObject {
             guard Self.sourceKey(client, levels.source) == activeSourceKey else { return }
             onLevels?(levels)
             for observer in levelObservers { observer(levels) }
+        case let .voice(voice):
+            guard Self.sourceKey(client, voice.source) == activeSourceKey, isPlaying else { return }
+            onVoice?(voice)
         case let .clear(source):
             sources[Self.sourceKey(client, source)] = nil
             reselect()
@@ -220,7 +225,7 @@ public final class PlayerEngine: ObservableObject {
             guard !Task.isCancelled, let self else { return }
             let duration = self.clock?.duration
             let outcome = await lyricsProvider.lyrics(title: track.title, artist: track.artist, album: track.album, duration: duration,
-                                                      script: self.preferredLyricsScript)
+                                                      preference: self.lyricsPreference)
             guard !Task.isCancelled, self.trackKey == key else { return }
             Log.lyrics.info("Lyrics for \(track.title, privacy: .public): \(String(describing: outcome).prefix(60), privacy: .public)")
             switch outcome {
@@ -253,12 +258,15 @@ public final class PlayerEngine: ObservableObject {
     private func armStaleTimer() {
         staleWork?.cancel()
         staleWork = nil
-        guard let key = activeSourceKey, sources[key]?.clock?.isPlaying == true else { return }
+        guard let key = activeSourceKey, let source = sources[key], source.clock?.isPlaying == true else { return }
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated { self?.markStale(key) }
         }
         staleWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + staleAfter, execute: work)
+        // Counted from this source's own last report: other tabs' reports also
+        // land here and must not keep a hung one alive.
+        let remaining = max(0, staleAfter - (now() - source.updatedAt))
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
     }
 
     /// Freezes a source that stopped reporting, so the glow and lyrics stop.

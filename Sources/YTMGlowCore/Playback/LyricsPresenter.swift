@@ -14,6 +14,8 @@ public struct LyricsFrame: Equatable, Sendable {
 
     public var currentLine: LyricLine? { lineIndex.flatMap { lyrics?.lines[$0] } }
     public var nextLine: LyricLine? { nextLineIndex.flatMap { lyrics?.lines[$0] } }
+    /// The line being sung, or the upcoming one during a break.
+    public var currentOrNextLine: LyricLine? { currentLine ?? nextLine }
     /// The line before the current one (or before the upcoming one during a gap).
     public var previousLine: LyricLine? {
         guard let lyrics else { return nil }

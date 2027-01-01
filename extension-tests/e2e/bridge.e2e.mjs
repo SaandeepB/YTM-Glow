@@ -1,5 +1,5 @@
 // Loads the unpacked extension into Chromium, serves a mock music.youtube.com
-// page, and plays the role of the YTM Glow app with a test WebSocket server.
+// page, and plays the role of the Lumioke app with a test WebSocket server.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';

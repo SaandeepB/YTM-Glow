@@ -7,10 +7,11 @@ struct StageView: View {
     @ObservedObject var presenter: LyricsPresenter
     @ObservedObject var engine: PlayerEngine
     @ObservedObject var appearance: LyricsAppearance
+    @ObservedObject var singers: SingerStore
     let beat: BeatMeter
     var onClose: () -> Void
 
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -23,6 +24,7 @@ struct StageView: View {
                     .padding(.horizontal, 140 * s)
                 if hovering {
                     closeButton(scale: s)
+                    if presenter.frame.lyrics != nil { singerControls(scale: s) }
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -52,6 +54,9 @@ struct StageView: View {
     @ViewBuilder
     private func lyricsStack(frame: LyricsFrame, lyrics: Lyrics, scale s: CGFloat) -> some View {
         let afterNext = frame.nextLineIndex.flatMap { $0 + 1 < lyrics.lines.count ? lyrics.lines[$0 + 1] : nil }
+        let voices = singers.song(for: engine.track).singers(for: lyrics.lines, current: frame.lineIndex)
+        let singer = { (index: Int?) in index.flatMap { voices.indices.contains($0) ? voices[$0] : nil } }
+        let current = singer(frame.lineIndex ?? frame.nextLineIndex)
         VStack(spacing: 34 * s) {
             Text(frame.previousLine?.text ?? " ")
                 .font(.system(size: 30 * s, weight: .semibold, design: .rounded))
@@ -60,15 +65,22 @@ struct StageView: View {
                 .id("prev-\(frame.lineIndex ?? frame.nextLineIndex ?? -1)")
                 .transition(.opacity)
 
+            // Named as well as colored, so it doesn't rely on color alone.
+            if voices.contains(where: { $0 != nil }) {
+                Text(current.map { $0 == .both ? $0.label : "\($0.label) voice" } ?? " ")
+                    .font(.system(size: 24 * s, weight: .bold, design: .rounded))
+                    .foregroundStyle(current?.color ?? .white)
+            }
+
             ZStack {
                 if let line = frame.currentLine {
-                    KaraokeLine(line: line, litThrough: frame.wordIndex, fontSize: 78 * s, highlight: appearance.highlight.swiftUI,
+                    KaraokeLine(line: line, litThrough: frame.wordIndex, fontSize: 78 * s, highlight: current?.color ?? appearance.highlight.swiftUI,
                                 base: .white.opacity(0.42), weight: .heavy, animation: .karaoke, time: presenter.lyricTime,
                                 playing: frame.isActive)
                         .id(frame.lineIndex)
                         .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .offset(y: -40 * s)).combined(with: .scale(scale: 0.92))))
                 } else {
-                    GapCountdown(lyrics: lyrics, time: presenter.lyricTime, playing: frame.isActive, color: appearance.highlight.swiftUI, scale: s)
+                    GapCountdown(lyrics: lyrics, time: presenter.lyricTime, playing: frame.isActive, color: current?.color ?? appearance.highlight.swiftUI, scale: s)
                         .transition(.opacity)
                 }
             }
@@ -78,10 +90,10 @@ struct StageView: View {
             VStack(spacing: 18 * s) {
                 Text(frame.nextLine?.text ?? " ")
                     .font(.system(size: 42 * s, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle((singer(frame.nextLineIndex)?.color.opacity(0.95) ?? .white.opacity(0.62)))
                 Text(afterNext?.text ?? " ")
                     .font(.system(size: 30 * s, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle((singer(frame.nextLineIndex.map { $0 + 1 })?.color.opacity(0.7) ?? .white.opacity(0.3)))
             }
             .lineLimit(2)
             .id("next-\(frame.nextLineIndex ?? -1)")
@@ -90,6 +102,33 @@ struct StageView: View {
         }
         .multilineTextAlignment(.center)
         .shadow(color: .black.opacity(0.35), radius: 6 * s, y: 2 * s)
+    }
+
+    /// Pick who sings from this line on.
+    private func singerControls(scale s: CGFloat) -> some View {
+        VStack {
+            HStack(spacing: 12 * s) {
+                Text("Singing now").foregroundStyle(.white.opacity(0.75))
+                ForEach(Singer.allCases, id: \.self) { singer in
+                    Button("\(singer.label) (\(singer.key))") { singers.mark(singer, track: engine.track, line: presenter.frame.currentOrNextLine) }
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 18 * s)
+                        .padding(.vertical, 9 * s)
+                        .background(Capsule().fill(singer.color))
+                }
+                if !singers.song(for: engine.track).isEmpty {
+                    Button("Clear colors") { singers.clear(engine.track) }.foregroundStyle(.white)
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 18 * s, weight: .semibold, design: .rounded))
+            .padding(12 * s)
+            .background(Capsule().fill(.black.opacity(0.45)))
+            .help("Colors follow the voices YouTube Music plays. Pick a singer to correct a line; it's remembered for this song. Click the screen first to use the M, F and B keys.")
+            Spacer()
+        }
+        .padding(28 * s)
+        .transition(.opacity)
     }
 
     private func closeButton(scale s: CGFloat) -> some View {
@@ -111,6 +150,16 @@ struct StageView: View {
         }
         .padding(28 * s)
         .transition(.opacity)
+    }
+}
+
+extension Singer {
+    var color: Color {
+        switch self {
+        case .male: return Color(red: 0.36, green: 0.75, blue: 1)
+        case .female: return Color(red: 1, green: 0.48, blue: 0.75)
+        case .both: return Color(red: 1, green: 0.82, blue: 0.36)
+        }
     }
 }
 

@@ -2,9 +2,9 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// Album art may only come from the image hosts YouTube Music itself uses.
+/// Album art may only come from the image hosts YouTube Music and Spotify use.
 public enum ArtworkPolicy {
-    public static let allowedHostSuffixes = ["googleusercontent.com", "ytimg.com", "ggpht.com"]
+    public static let allowedHostSuffixes = ["googleusercontent.com", "ytimg.com", "ggpht.com", "scdn.co", "spotifycdn.com"]
     public static let maxBytes = 4 * 1024 * 1024
 
     public static func isAllowed(_ url: URL) -> Bool {

@@ -16,7 +16,7 @@ enum PreviewRenderer {
     """
 
     struct SampleLyrics: LyricsProviding {
-        func lyrics(title: String, artist: String, album: String?, duration: Double?, script: LyricsScript?) async -> LyricsOutcome {
+        func lyrics(title: String, artist: String, album: String?, duration: Double?, preference: LyricsPreference) async -> LyricsOutcome {
             Lyrics(lrc: PreviewRenderer.sampleLRC, songDuration: duration).map { .synced($0) } ?? .notFound
         }
     }
@@ -29,13 +29,14 @@ enum PreviewRenderer {
     """
 
     struct TeluguLyrics: LyricsProviding {
-        func lyrics(title: String, artist: String, album: String?, duration: Double?, script: LyricsScript?) async -> LyricsOutcome {
-            Lyrics(lrc: PreviewRenderer.teluguLRC, songDuration: duration).map { .synced($0) } ?? .notFound
+        func lyrics(title: String, artist: String, album: String?, duration: Double?, preference: LyricsPreference) async -> LyricsOutcome {
+            guard let lyrics = Lyrics(lrc: PreviewRenderer.teluguLRC, songDuration: duration) else { return .notFound }
+            return .synced(preference.writing == .english ? lyrics.romanized() : lyrics)
         }
     }
 
     struct NoLyrics: LyricsProviding {
-        func lyrics(title: String, artist: String, album: String?, duration: Double?, script: LyricsScript?) async -> LyricsOutcome { .instrumental }
+        func lyrics(title: String, artist: String, album: String?, duration: Double?, preference: LyricsPreference) async -> LyricsOutcome { .instrumental }
     }
 
     final class PreviewClock: @unchecked Sendable {
@@ -105,10 +106,19 @@ enum PreviewRenderer {
             if !write(view, size: CGSize(width: 1100, height: 200), to: outputDirectory.appendingPathComponent("animation-\(animation.rawValue).png")) { failures += 1 }
         }
 
+        let singers = SingerStore(defaults: defaults)
         // The karaoke screen at 1080p.
-        let stage = StageView(presenter: presenter, engine: engine, appearance: appearance, beat: beat, onClose: {})
+        let stage = StageView(presenter: presenter, engine: engine, appearance: appearance, singers: singers, beat: beat, onClose: {})
             .frame(width: 1920, height: 1080)
         if !write(stage, size: CGSize(width: 1920, height: 1080), to: outputDirectory.appendingPathComponent("karaoke-screen.png")) { failures += 1 }
+
+        // The same screen as a duet, with the singer controls showing.
+        let duet = SingerStore(defaults: defaults)
+        duet.mark(.male, track: engine.track, line: presenter.frame.currentLine)
+        duet.mark(.female, track: engine.track, line: presenter.frame.nextLine)
+        let duetStage = StageView(presenter: presenter, engine: engine, appearance: appearance, singers: duet, beat: beat, onClose: {}, hovering: true)
+            .frame(width: 1920, height: 1080)
+        if !write(duetStage, size: CGSize(width: 1920, height: 1080), to: outputDirectory.appendingPathComponent("karaoke-duet.png")) { failures += 1 }
 
         // A song with no lyrics: the beat visualizer in each style and on the karaoke screen.
         let instrumental = PlayerEngine(lyrics: NoLyrics(), artwork: SampleArtwork(), now: { 1000 })
@@ -132,7 +142,7 @@ enum PreviewRenderer {
                 .background(desktop)
             if !write(view, size: size, to: outputDirectory.appendingPathComponent("beat-\(style.rawValue).png")) { failures += 1 }
         }
-        let quietStage = StageView(presenter: quietPresenter, engine: instrumental, appearance: appearance, beat: beat, onClose: {})
+        let quietStage = StageView(presenter: quietPresenter, engine: instrumental, appearance: appearance, singers: singers, beat: beat, onClose: {})
             .frame(width: 1920, height: 1080)
         if !write(quietStage, size: CGSize(width: 1920, height: 1080), to: outputDirectory.appendingPathComponent("karaoke-screen-beat.png")) { failures += 1 }
         appearance.beatTrack = nil
@@ -141,6 +151,7 @@ enum PreviewRenderer {
         // Telugu script: Beam with the karaoke sweep, and the karaoke screen.
         let teluguEngine = PlayerEngine(lyrics: TeluguLyrics(), artwork: SampleArtwork(), now: { 1000 })
         teluguEngine.lyricsDebounce = 0
+        teluguEngine.lyricsPreference = LyricsPreference(writing: .original)
         teluguEngine.handle(.message(client, .state(StateMessage(
             source: "tab-3",
             track: TrackPayload(title: "Nadi Meeda", artist: "Preview Singer", album: "Preview (Telugu)",
@@ -158,9 +169,23 @@ enum PreviewRenderer {
             .frame(width: 1100, height: 200)
             .background(desktop)
         if !write(teluguBeam, size: CGSize(width: 1100, height: 200), to: outputDirectory.appendingPathComponent("telugu-beam.png")) { failures += 1 }
-        let teluguStage = StageView(presenter: teluguPresenter, engine: teluguEngine, appearance: appearance, beat: beat, onClose: {})
+        let teluguStage = StageView(presenter: teluguPresenter, engine: teluguEngine, appearance: appearance, singers: singers, beat: beat, onClose: {})
             .frame(width: 1920, height: 1080)
         if !write(teluguStage, size: CGSize(width: 1920, height: 1080), to: outputDirectory.appendingPathComponent("telugu-karaoke-screen.png")) { failures += 1 }
+        // The same song in English letters (the default).
+        teluguEngine.lyricsPreference = LyricsPreference(writing: .english)
+        for _ in 0..<100 where teluguEngine.lyricsStatus.lyrics?.transliteratedFrom == nil {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+        teluguPresenter.refresh()
+        let englishBeam = LyricsOverlayView(presenter: teluguPresenter, appearance: appearance, beat: beat)
+            .environment(\.isRenderingPreview, true)
+            .frame(width: 1100, height: 200)
+            .background(desktop)
+        if !write(englishBeam, size: CGSize(width: 1100, height: 200), to: outputDirectory.appendingPathComponent("telugu-english-beam.png")) { failures += 1 }
+        let englishStage = StageView(presenter: teluguPresenter, engine: teluguEngine, appearance: appearance, singers: singers, beat: beat, onClose: {})
+            .frame(width: 1920, height: 1080)
+        if !write(englishStage, size: CGSize(width: 1920, height: 1080), to: outputDirectory.appendingPathComponent("telugu-english-karaoke-screen.png")) { failures += 1 }
         appearance.animation = .pop
 
         // The glow, drawn by the real GlowView over a stand-in desktop.
@@ -173,10 +198,15 @@ enum PreviewRenderer {
 
         let lockScreen = LockScreenController(engine: engine, presenter: presenter, settings: settings,
                                               lockMonitor: ScreenLockMonitor(center: NotificationCenter()), glow: nil, appearance: appearance, beat: beat)
-        let popover = SettingsView(settings: settings, engine: engine, lockScreen: lockScreen, launchAtLogin: LaunchAtLogin(),
-                                   extensionSetup: ExtensionSetup(), onQuit: {})
-            .background(Color(nsColor: .windowBackgroundColor))
-        if !write(popover, size: nil, to: outputDirectory.appendingPathComponent("popover.png")) { failures += 1 }
+        let store = LicenseConfig(productID: "preview", checkoutURL: URL(string: "https://example.com")!, testMode: true, price: "₹799")
+        for (name, config) in [("popover", nil), ("popover-free", store)] {
+            let license = LicenseManager(config: config, defaults: UserDefaults(suiteName: "ytmglow.previews") ?? .standard)
+            settings.proUnlocked = license.isEntitled
+            let popover = SettingsView(settings: settings, engine: engine, lockScreen: lockScreen, launchAtLogin: LaunchAtLogin(),
+                                       extensionSetup: ExtensionSetup(), license: license, players: DesktopPlayerMonitor { _ in }, onQuit: {})
+                .background(Color(nsColor: .windowBackgroundColor))
+            if !write(popover, size: nil, to: outputDirectory.appendingPathComponent("\(name).png")) { failures += 1 }
+        }
         print("Wrote previews to \(outputDirectory.path)")
         return failures
     }
